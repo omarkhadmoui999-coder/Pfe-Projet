@@ -1,0 +1,29 @@
+services:
+
+  cassandra:
+    image: cassandra:4.1
+    ports:
+      - "9042:9042"
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+
+  auth-service:
+    build: ./auth-service
+    ports:
+      - "5000:5000"
+
+  download-service:
+    build: ./download-service
+    ports:
+      - "8002:8000"
+    depends_on:
+      - cassandra
+      - minio
