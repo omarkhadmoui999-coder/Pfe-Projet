@@ -1,3 +1,5 @@
+version: "3.9"
+
 services:
 
   cassandra:
@@ -15,15 +17,95 @@ services:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
 
+  # =========================
+  # 🔐 KEYCLOAK (FIXED)
+  # =========================
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    command: start-dev
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    ports:
+      - "8081:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+
+  # =========================
+  # SERVICES
+  # =========================
+
   auth-service:
     build: ./auth-service
     ports:
-      - "5000:5000"
+      - "8004:8000"
+    depends_on:
+      - keycloak
+
+  admin-service:
+    build: ./admin-service
+    ports:
+      - "8005:8000"
+    depends_on:
+      - auth-service
+
+  upload-service:
+    build: ./upload-service
+    ports:
+      - "8003:8000"
+    depends_on:
+      - minio
+      - keycloak
 
   download-service:
     build: ./download-service
     ports:
       - "8002:8000"
     depends_on:
-      - cassandra
       - minio
+      - cassandra
+      - keycloak
+
+  course-service:
+    build: ./course-service
+    ports:
+      - "8006:8000"
+    depends_on:
+      - cassandra
+
+  message-service:
+    build: ./message-service
+    ports:
+      - "8009:8000"
+
+  chatbot-service:
+    build: ./chatbot-service
+    ports:
+      - "8007:8000"
+    # ⚠️ requires Ollama on host
+
+  notification-service:
+    build: ./notification-service
+    ports:
+      - "8008:8000"
+
+  forum-service:
+    build: ./forum-service
+    ports:
+      - "8010:8000"
+
+  examen-service:
+    build: ./examen-service
+    ports:
+      - "8011:8000"
+
+  calendrier-service:
+    build: ./calendrier-service
+    ports:
+      - "8012:8000"
+
+# =========================
+# 💾 VOLUMES (IMPORTANT)
+# =========================
+volumes:
+  keycloak_data:

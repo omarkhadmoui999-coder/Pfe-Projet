@@ -1,5 +1,5 @@
 fastapi
 uvicorn
-cassandra-driver
 minio
-python-multipart
+python-jose
+cassandra-driver

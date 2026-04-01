@@ -1,4 +1,4 @@
-flask 
-flask-jwt-extended
-bcrypt
-
+fastapi
+uvicorn
+python-jose
+pydantic

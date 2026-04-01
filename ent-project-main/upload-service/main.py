@@ -1,43 +1,39 @@
-import io
-from fastapi import FastAPI, UploadFile, File, Form
-import os
+from fastapi import FastAPI, UploadFile, File, Form, Header, HTTPException
 from cassandra.cluster import Cluster
 from minio import Minio
+from jose import jwt, JWTError
 import uuid
+import io
+import time
 
 app = FastAPI()
 
-# Environment variables (from docker-compose)
-CASSANDRA_HOST = os.getenv("CASSANDRA_HOST", "localhost")
-MINIO_ENDPOINT = os.getenv("MINIO_ENDPOINT", "localhost:9000")
-MINIO_ACCESS_KEY = os.getenv("MINIO_ACCESS_KEY", "admin")
-MINIO_SECRET_KEY = os.getenv("MINIO_SECRET_KEY", "password")
+SECRET_KEY = "mysecretkey"
+ALGORITHM = "HS256"
 
-# Connect to Cassandra
-cluster = Cluster([CASSANDRA_HOST])
-session = cluster.connect()
+# -------------------
+# CONNECT CASSANDRA
+# -------------------
+def connect():
+    while True:
+        try:
+            cluster = Cluster(["cassandra"])
+            session = cluster.connect("ent")
+            print("Connected to Cassandra")
+            return session
+        except:
+            print("Waiting Cassandra...")
+            time.sleep(5)
 
-session.execute("""
-CREATE KEYSPACE IF NOT EXISTS ent
-WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1}
-""")
+session = connect()
 
-session.set_keyspace("ent")
-
-session.execute("""
-CREATE TABLE IF NOT EXISTS courses (
-    id UUID PRIMARY KEY,
-    title TEXT,
-    description TEXT,
-    file_url TEXT
-)
-""")
-
-# Connect to MinIO
+# -------------------
+# MINIO
+# -------------------
 minio_client = Minio(
-    MINIO_ENDPOINT,
-    access_key=MINIO_ACCESS_KEY,
-    secret_key=MINIO_SECRET_KEY,
+    "minio:9000",
+    access_key="minioadmin",
+    secret_key="minioadmin",
     secure=False
 )
 
@@ -46,21 +42,42 @@ bucket_name = "courses"
 if not minio_client.bucket_exists(bucket_name):
     minio_client.make_bucket(bucket_name)
 
+# -------------------
+# JWT VERIFY
+# -------------------
+def verify_token(authorization: str = Header(...)):
+    try:
+        if not authorization.startswith("Bearer "):
+            raise HTTPException(401, "Invalid token format")
 
+        token = authorization.split(" ")[1]
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+
+        return payload
+
+    except JWTError:
+        raise HTTPException(401, "Invalid or expired token")
+
+# -------------------
+# ROUTES
+# -------------------
 @app.get("/")
-def read_root():
-    return {"message": "Upload Service is running"}
-
+def home():
+    return {"message": "Upload Service Running"}
 
 @app.post("/upload-course")
 async def upload_course(
     title: str = Form(...),
     description: str = Form(...),
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
+    user=verify_token  # 🔥 PROTECTION HERE
 ):
-    course_id = uuid.uuid4()
+    # 🔐 ROLE CHECK
+    if user["role"] != "teacher":
+        raise HTTPException(403, "Only teachers can upload")
 
-    # Save file to MinIO
+    course_id = str(uuid.uuid4())
+
     file_data = await file.read()
     file_name = f"{course_id}_{file.filename}"
 
@@ -74,9 +91,8 @@ async def upload_course(
         content_type=file.content_type
     )
 
-    file_url = f"http://{MINIO_ENDPOINT}/{bucket_name}/{file_name}"
+    file_url = f"http://minio:9000/{bucket_name}/{file_name}"
 
-    # Save metadata to Cassandra
     session.execute(
         """
         INSERT INTO courses (id, title, description, file_url)
@@ -86,7 +102,7 @@ async def upload_course(
     )
 
     return {
-        "id": str(course_id),
+        "id": course_id,
         "title": title,
         "description": description,
         "file_url": file_url
