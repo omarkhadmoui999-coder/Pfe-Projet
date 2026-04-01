@@ -1,89 +1,53 @@
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from jose import jwt
-from datetime import datetime, timedelta
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-import uuid
+import requests
 
 app = FastAPI()
 
-SECRET_KEY = "my_super_secret"
-ALGORITHM = "HS256"
+# CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-security = HTTPBearer()
+# KEYCLOAK CONFIG
+KEYCLOAK_URL = "http://keycloak:8080"
+REALM = "pfe-realm"
+CLIENT_ID = "pfe-client"
+CLIENT_SECRET = ""  # keep empty
 
-users_db = {}
-
-class UserRegister(BaseModel):
+class LoginData(BaseModel):
     username: str
     password: str
-    role: str
-
-class UserLogin(BaseModel):
-    username: str
-    password: str
-
-def create_token(data):
-    data["exp"] = datetime.utcnow() + timedelta(hours=2)
-    return jwt.encode(data, SECRET_KEY, algorithm=ALGORITHM)
-
-def get_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    return jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
-
-def require_admin(user):
-    if user["role"] != "admin":
-        raise HTTPException(403)
-
-@app.post("/register")
-def register(user: UserRegister):
-    users_db[user.username] = {
-        "id": str(uuid.uuid4()),
-        "password": user.password,
-        "role": user.role,
-        "approved": False
-    }
-    return {"message": "registered"}
-
-@app.post("/approve/{username}")
-def approve(username: str):
-    users_db[username]["approved"] = True
-    return {"message": "approved"}
 
 @app.post("/login")
-def login(user: UserLogin):
-    db = users_db.get(user.username)
+def login(data: LoginData):
+    url = f"{KEYCLOAK_URL}/realms/{REALM}/protocol/openid-connect/token"
 
-    if not db or db["password"] != user.password:
-        raise HTTPException(401)
-
-    if not db["approved"]:
-        raise HTTPException(403)
-
-    return {
-        "token": create_token({
-            "user_id": db["id"],
-            "role": db["role"]
-        })
+    payload = {
+        "client_id": CLIENT_ID,
+        "grant_type": "password",
+        "username": data.username,
+        "password": data.password,
     }
 
-@app.get("/users")
-def users(user=Depends(get_user)):
-    require_admin(user)
-    return users_db
-
-@app.delete("/users/{username}")
-def delete_user(username: str, user=Depends(get_user)):
-    require_admin(user)
-    del users_db[username]
-    return {"message": "deleted"}
-
-@app.post("/impersonate/{username}")
-def impersonate(username: str, user=Depends(get_user)):
-    require_admin(user)
-    target = users_db[username]
-    return {
-        "token": create_token({
-            "user_id": target["id"],
-            "role": target["role"]
-        })
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded"
     }
+
+    response = requests.post(url, data=payload, headers=headers)
+
+    # 🔥 DEBUG PRINT
+    print("KEYCLOAK RESPONSE:", response.text)
+
+    if response.status_code != 200:
+        raise HTTPException(
+            status_code=401,
+            detail=response.text  # 👈 SHOW REAL ERROR
+        )
+
+    return response.json()
