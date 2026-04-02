@@ -5,12 +5,29 @@ import { getToken, getRoles } from "../auth/auth";
 
 export default function ProtectedRoute({ children, requiredRole }) {
   const token = getToken();
-  const roles = getRoles();
 
+  let roles = [];
+
+  try {
+    roles = getRoles() || [];
+  } catch {
+    roles = [];
+  }
+
+  // 🔥 FALLBACK (IMPORTANT)
+  if (roles.length === 0) {
+    const localRole = localStorage.getItem("role");
+    if (localRole) {
+      roles = [localRole];
+    }
+  }
+
+  // Not logged in
   if (!token) {
     return <Navigate to="/auth" replace />;
   }
 
+  // Role check
   if (requiredRole && !roles.includes(requiredRole)) {
     return <Navigate to="/" replace />;
   }

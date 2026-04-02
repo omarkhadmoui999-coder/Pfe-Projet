@@ -90,8 +90,9 @@ async def upload_file(
     # ✅ Extract roles from Keycloak token
     roles = user.get("realm_access", {}).get("roles", [])
 
-    if "teacher" not in roles:
-        raise HTTPException(status_code=403, detail="Only teachers can upload")
+    # ✅ FIX: allow BOTH teacher AND Admin
+    if "teacher" not in roles and "Admin" not in roles:
+        raise HTTPException(status_code=403, detail="Only teachers or admins can upload")
 
     try:
         file_data = await file.read()

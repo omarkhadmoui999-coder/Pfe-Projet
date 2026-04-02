@@ -1,48 +1,72 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import Sidebar from "../components/Sidebar";
+import PageWrapper from "../components/ui/PageWrapper";
+import StatCard from "../components/ui/StatCard";
+import Table from "../components/ui/Table";
+import Input from "../components/ui/Input";
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
-  const token = localStorage.getItem("token");
 
+  // 🔥 FETCH USERS (ready for backend)
   const fetchUsers = async () => {
-    const res = await axios.get("http://localhost:8000/users", {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    try {
+      // TODO: replace with real endpoint
+      // const res = await axios.get("http://localhost:8000/users");
+      // setUsers(res.data);
 
-    const list = Object.entries(res.data).map(([u, d]) => ({
-      username: u,
-      ...d,
-    }));
-
-    setUsers(list.filter((u) => u.approved));
-  };
-
-  const deleteUser = async (username) => {
-    await axios.delete(`http://localhost:8000/users/${username}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    fetchUsers();
+      // TEMP DATA
+      setUsers([
+        {
+          name: "Admin User",
+          email: "admin@um5.ac.ma",
+          username: "@admin",
+          role: "Admin",
+        },
+      ]);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   useEffect(() => {
     fetchUsers();
   }, []);
 
-  return (
-    <div className="flex">
-      <Sidebar />
-      <div className="ml-16 p-10 text-white w-full">
-        <h1 className="text-3xl mb-6">Users</h1>
+  const columns = ["Nom", "Email", "Username", "Rôle"];
 
-        {users.map((u) => (
-          <div key={u.username} className="bg-gray-900 p-4 mb-2 flex justify-between">
-            <span>{u.username}</span>
-            <button onClick={()=>deleteUser(u.username)} className="bg-red-500 px-3">Delete</button>
-          </div>
-        ))}
+  const data = users.map((u) => [
+    u.name,
+    u.email,
+    u.username,
+    u.role,
+  ]);
+
+  return (
+    <PageWrapper
+      title="Gestion des utilisateurs"
+      subtitle="Gérez les comptes"
+      action={
+        <button className="bg-blue-600 px-4 py-2 rounded-xl">
+          + Ajouter
+        </button>
+      }
+    >
+      {/* STATS */}
+      <div className="grid grid-cols-4 gap-4 mb-6">
+        <StatCard title="Total" value={users.length} color="blue" />
+        <StatCard title="Admins" value="1" color="purple" />
+        <StatCard title="Étudiants" value="0" color="green" />
+        <StatCard title="Profs" value="0" color="yellow" />
       </div>
-    </div>
+
+      {/* SEARCH */}
+      <div className="mb-4">
+        <Input placeholder="Rechercher..." />
+      </div>
+
+      {/* TABLE */}
+      <Table columns={columns} data={data} />
+    </PageWrapper>
   );
 }

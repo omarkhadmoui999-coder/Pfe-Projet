@@ -3,3 +3,4 @@ uvicorn
 minio
 python-jose
 cassandra-driver
+requests

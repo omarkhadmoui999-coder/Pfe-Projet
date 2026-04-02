@@ -1,26 +1,56 @@
+import { useState } from "react";
+import axios from "axios";
+import PageWrapper from "../components/ui/PageWrapper";
+
 export default function Upload() {
-  const upload = async (e) => {
-    const file = e.target.files[0];
-    const token = localStorage.getItem("token");
+  const [file, setFile] = useState(null);
 
-    const form = new FormData();
-    form.append("file", file);
+  const token = localStorage.getItem("token");
 
-    await fetch("http://localhost:8003/upload", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: form,
-    });
+  const handleUpload = async () => {
+    if (!file) {
+      alert("Choisissez un fichier");
+      return;
+    }
 
-    alert("Uploaded!");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      await axios.post("http://localhost:8001/upload", formData, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      alert("Upload réussi !");
+      setFile(null);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   return (
-    <div>
-      <h2 className="text-xl mb-4">Upload</h2>
-      <input type="file" onChange={upload} />
-    </div>
+    <PageWrapper
+      title="Upload"
+      subtitle="Ajoutez vos fichiers"
+    >
+      <div className="bg-[#111111] p-6 rounded-xl border border-gray-800 max-w-xl">
+        
+        <input
+          type="file"
+          onChange={(e) => setFile(e.target.files[0])}
+          className="bg-white text-black px-3 py-2 rounded mb-4"
+        />
+
+        <button
+          onClick={handleUpload}
+          className="bg-green-600 px-4 py-2 rounded-xl"
+        >
+          Upload
+        </button>
+
+      </div>
+    </PageWrapper>
   );
 }

@@ -1,26 +1,54 @@
-export default function Calendar() {
-  const token = localStorage.getItem("token");
+import { useState } from "react";
+import PageWrapper from "../components/ui/PageWrapper";
 
-  let roles = [];
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    roles = payload.realm_access?.roles || [];
-  } catch {}
+export default function Calendar() {
+  const [tab, setTab] = useState("events");
 
   return (
-    <div className="space-y-4">
+    <PageWrapper
+      title="Calendrier"
+      subtitle="Gestion des événements"
+      action={
+        <button className="bg-blue-600 px-4 py-2 rounded-xl">
+          + Ajouter
+        </button>
+      }
+    >
+      {/* Tabs */}
+      <div className="flex gap-6 mb-6">
+        <button
+          onClick={() => setTab("events")}
+          className={`pb-2 ${
+            tab === "events"
+              ? "border-b-2 border-blue-500 text-blue-400"
+              : "text-gray-400"
+          }`}
+        >
+          Événements
+        </button>
 
-      <div className="flex justify-between">
-        <h2 className="text-2xl">Calendrier</h2>
-
-        {(roles.includes("teacher") || roles.includes("admin")) && (
-          <button className="bg-blue-500 px-4 py-2 rounded">
-            Ajouter
-          </button>
-        )}
+        <button
+          onClick={() => setTab("schedule")}
+          className={`pb-2 ${
+            tab === "schedule"
+              ? "border-b-2 border-blue-500 text-blue-400"
+              : "text-gray-400"
+          }`}
+        >
+          Emploi du temps
+        </button>
       </div>
 
-      <p className="text-gray-400">Aucun événement</p>
-    </div>
+      {/* CONTENT */}
+      {tab === "events" ? (
+        <div className="bg-[#111111] p-6 rounded-xl border border-gray-800">
+          <p className="text-gray-400">Aucun événement pour le moment</p>
+        </div>
+      ) : (
+        <div className="bg-[#111111] p-6 rounded-xl border border-gray-800">
+          <p className="text-gray-400">Créer un emploi du temps</p>
+        </div>
+      )}
+    </PageWrapper>
   );
 }

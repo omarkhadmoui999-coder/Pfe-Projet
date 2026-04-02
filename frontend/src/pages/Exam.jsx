@@ -1,26 +1,15 @@
+import Layout from "../components/Layout";
+
 export default function Exam() {
-  const token = localStorage.getItem("token");
-
-  let roles = [];
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    roles = payload.realm_access?.roles || [];
-  } catch {}
-
   return (
-    <div className="space-y-4">
+    <Layout>
+      <div className="space-y-4">
+        <div className="flex justify-between">
+          <h2 className="text-2xl">Examens</h2>
+        </div>
 
-      <div className="flex justify-between">
-        <h2 className="text-2xl">Examens</h2>
-
-        {(roles.includes("teacher") || roles.includes("admin")) && (
-          <button className="bg-blue-500 px-4 py-2 rounded">
-            Ajouter
-          </button>
-        )}
+        <p className="text-gray-400">Aucun examen disponible</p>
       </div>
-
-      <p className="text-gray-400">Aucun examen</p>
-    </div>
+    </Layout>
   );
 }

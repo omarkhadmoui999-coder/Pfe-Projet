@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import Sidebar from "../components/Sidebar";
+import PageWrapper from "../components/ui/PageWrapper";
+import Input from "../components/ui/Input";
 
 export default function AdminCourses() {
   const [courses, setCourses] = useState([]);
@@ -22,7 +23,7 @@ export default function AdminCourses() {
     fetchCourses();
   }, []);
 
-  // ---------------- UPLOAD FILE ----------------
+  // ---------------- UPLOAD ----------------
   const handleUpload = async () => {
     if (!file) {
       alert("Choose a file first");
@@ -33,14 +34,14 @@ export default function AdminCourses() {
       const formData = new FormData();
       formData.append("file", file);
 
-      // 🔥 upload to MinIO service
+      // Upload file (MinIO)
       await axios.post("http://localhost:8001/upload", formData, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
 
-      // 🔥 save metadata in Cassandra
+      // Save metadata (Cassandra)
       await axios.post("http://localhost:8000/courses", {
         title: file.name,
         description: "Uploaded file",
@@ -55,44 +56,40 @@ export default function AdminCourses() {
   };
 
   return (
-    <div className="flex">
-      <Sidebar />
+    <PageWrapper
+      title="Gestion des cours"
+      subtitle="Upload et gestion des fichiers"
+      action={
+        <div className="flex items-center gap-3">
+          {/* FILE INPUT */}
+          <input
+            type="file"
+            onChange={(e) => setFile(e.target.files[0])}
+            className="bg-white text-black px-2 py-1 rounded"
+          />
 
-      <div className="ml-16 p-10 text-white w-full">
-        {/* HEADER */}
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl">Admin Courses</h1>
-
-          {/* 🔥 REAL FILE INPUT */}
-          <div className="flex items-center gap-3">
-            <input
-              type="file"
-              onChange={(e) => setFile(e.target.files[0])}
-              className="text-white"
-            />
-
-            <button
-              onClick={handleUpload}
-              className="bg-green-500 px-4 py-1 hover:bg-green-600"
-            >
-              Upload
-            </button>
+          {/* UPLOAD BUTTON */}
+          <button
+            onClick={handleUpload}
+            className="bg-green-600 hover:bg-green-700 px-4 py-2 rounded-xl"
+          >
+            Upload
+          </button>
+        </div>
+      }
+    >
+      {/* LIST */}
+      <div className="space-y-4">
+        {courses.map((c, i) => (
+          <div
+            key={i}
+            className="bg-[#111111] p-4 rounded-xl border border-gray-800"
+          >
+            <h2 className="text-lg font-semibold">{c.title}</h2>
+            <p className="text-gray-400">{c.description}</p>
           </div>
-        </div>
-
-        {/* LIST */}
-        <div className="space-y-4">
-          {courses.map((c, i) => (
-            <div
-              key={i}
-              className="bg-gray-900 p-4 rounded-xl border border-gray-700"
-            >
-              <h2>{c.title}</h2>
-              <p className="text-gray-400">{c.description}</p>
-            </div>
-          ))}
-        </div>
+        ))}
       </div>
-    </div>
+    </PageWrapper>
   );
 }

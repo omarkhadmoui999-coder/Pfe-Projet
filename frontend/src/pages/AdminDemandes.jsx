@@ -1,58 +1,63 @@
-import { useEffect, useState } from "react";
-import axios from "axios";
-import Sidebar from "../components/Sidebar";
+import { useState } from "react";
+import PageWrapper from "../components/ui/PageWrapper";
+import StatCard from "../components/ui/StatCard";
 
 export default function AdminDemandes() {
-  const [users, setUsers] = useState([]);
-  const token = localStorage.getItem("token");
+  const [demandes, setDemandes] = useState([
+    { name: "Student 1", status: "pending" },
+    { name: "Student 2", status: "approved" },
+    { name: "Student 3", status: "rejected" },
+  ]);
 
-  const fetchUsers = async () => {
-    const res = await axios.get("http://localhost:8000/users", {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
-    const list = Object.entries(res.data).map(([u, d]) => ({
-      username: u,
-      ...d,
-    }));
-
-    setUsers(list.filter((u) => !u.approved));
+  const updateStatus = (index, status) => {
+    const updated = [...demandes];
+    updated[index].status = status;
+    setDemandes(updated);
   };
-
-  const approve = async (u) => {
-    await axios.post(`http://localhost:8000/approve/${u}`, {}, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    fetchUsers();
-  };
-
-  const reject = async (u) => {
-    await axios.delete(`http://localhost:8000/users/${u}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    fetchUsers();
-  };
-
-  useEffect(() => {
-    fetchUsers();
-  }, []);
 
   return (
-    <div className="flex">
-      <Sidebar />
-      <div className="ml-16 p-10 text-white w-full">
-        <h1 className="text-3xl mb-6">Demandes</h1>
+    <PageWrapper
+      title="Demandes de récupération"
+      subtitle="Validez ou refusez les demandes"
+    >
+      {/* STATS */}
+      <div className="grid grid-cols-4 gap-4 mb-6">
+        <StatCard title="En attente" value={demandes.filter(d => d.status==="pending").length} color="yellow" />
+        <StatCard title="Approuvées" value={demandes.filter(d => d.status==="approved").length} color="green" />
+        <StatCard title="Rejetées" value={demandes.filter(d => d.status==="rejected").length} color="red" />
+        <StatCard title="Total" value={demandes.length} color="blue" />
+      </div>
 
-        {users.map((u) => (
-          <div key={u.username} className="bg-gray-900 p-4 mb-2 flex justify-between">
-            <span>{u.username}</span>
+      {/* LIST */}
+      <div className="space-y-4">
+        {demandes.map((d, i) => (
+          <div
+            key={i}
+            className="bg-[#111111] p-4 rounded-xl border border-gray-800 flex justify-between items-center"
+          >
             <div>
-              <button onClick={()=>approve(u.username)} className="bg-green-500 px-3 mr-2">Approve</button>
-              <button onClick={()=>reject(u.username)} className="bg-red-500 px-3">Reject</button>
+              <p>{d.name}</p>
+              <p className="text-gray-400 text-sm">{d.status}</p>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => updateStatus(i, "approved")}
+                className="bg-green-600 px-3 py-1 rounded"
+              >
+                ✔
+              </button>
+
+              <button
+                onClick={() => updateStatus(i, "rejected")}
+                className="bg-red-600 px-3 py-1 rounded"
+              >
+                ✖
+              </button>
             </div>
           </div>
         ))}
       </div>
-    </div>
+    </PageWrapper>
   );
 }
